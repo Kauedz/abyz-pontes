@@ -45,7 +45,7 @@ A lista que o build usa é [`scripts/matrix-pins.json`](scripts/matrix-pins.json
 
 ### O que mudamos
 
-Só o necessário para compilar no Windows sem cgo, mais um ajuste de estabilidade no Telegram.
+Só o necessário para compilar no Windows e no macOS sem cgo, mais um ajuste de estabilidade no Telegram.
 
 1. **sqlite-purego** (todas as pontes): o arquivo novo `cmd/<ponte>/sqlite_purego.go` registra o driver SQLite em Go puro `modernc.org/sqlite v1.34.5` com o nome `sqlite3-fk-wal`.
 2. **mautrix-go-sqlite-corrupt** (todas as pontes): numa cópia do `maunium.net/go/mautrix` (MPL-2.0), `bridgev2/matrix/mxmain/dberror.go` e `main.go` deixam de importar `github.com/mattn/go-sqlite3` e usam `isSQLiteCorrupt`, no arquivo novo `sqlitecorrupt.go`.
@@ -58,10 +58,10 @@ O Dendrite é compilado sem mudanças.
 
 Os scripts baixam cada projeto no commit fixo, aplicam as mudanças e compilam.
 
-- [`scripts/build-matrix.ps1`](scripts/build-matrix.ps1): Instagram, X e Telegram.
-- [`scripts/build-matrix.sh`](scripts/build-matrix.sh): Dendrite e LinkedIn.
+- [`scripts/build-matrix.ps1`](scripts/build-matrix.ps1) (Windows, PowerShell): Instagram, X e Telegram.
+- [`scripts/build-matrix.sh`](scripts/build-matrix.sh) (Windows com Git Bash ou macOS Apple Silicon/Intel): Dendrite, LinkedIn, Instagram, X e Telegram, com as mesmas mudanças. O alvo vem de `GOOS`/`GOARCH` (padrão: a própria máquina); exemplo no Mac: `GOARCH=arm64 bash scripts/build-matrix.sh`.
 
-É preciso ter Git e Go. Os scripts usam caminhos do ambiente de build do Windows (`C:\tools`); ajuste-os ao seu.
+É preciso ter Git e Go. Os scripts usam caminhos do ambiente de build do Windows (`C:\tools`) e, no Mac, `~/.cache/abyz-matrix/src` (mude com `ABYZ_MATRIX_SRC`); ajuste-os ao seu.
 
 ### Pedir o código-fonte
 
