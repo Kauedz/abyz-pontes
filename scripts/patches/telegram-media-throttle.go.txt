@@ -1,0 +1,86 @@
+// Modificação do ABYZ sobre o mautrix-telegram (AGPL-3.0-or-later): limita as transferências de mídia
+// Telegram -> Matrix a poucas por vez e repete as que falham por motivo passageiro.
+//
+// Sem isso, o backfill de dezenas de conversas baixa dezenas de arquivos ao mesmo tempo; o Telegram devolve
+// flood wait e o cliente derruba a conexão ("engine was closed"), e as mídias viram "Failed to transfer media".
+// Arquivo copiado para pkg/connector/media/abyz_throttle.go por scripts/build-matrix.ps1; o Transfer original
+// vira transferOnce.
+
+package media
+
+import (
+	"context"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/rs/zerolog"
+	"maunium.net/go/mautrix/bridgev2"
+	"maunium.net/go/mautrix/event"
+	"maunium.net/go/mautrix/id"
+
+	"go.mau.fi/mautrix-telegram/pkg/connector/store"
+	"go.mau.fi/mautrix-telegram/pkg/gotd/tgerr"
+)
+
+const (
+	abyzDefaultMediaConcurrency = 2
+	abyzMediaMaxAttempts        = 4
+	abyzMaxFloodWait            = 90 * time.Second
+)
+
+var abyzMediaSem = make(chan struct{}, abyzMediaConcurrency())
+
+// abyzMediaConcurrency lê ABYZ_TELEGRAM_MEDIA_CONCURRENCY (1 a 8); o padrão é 2.
+func abyzMediaConcurrency() int {
+	if v, err := strconv.Atoi(strings.TrimSpace(os.Getenv("ABYZ_TELEGRAM_MEDIA_CONCURRENCY"))); err == nil && v >= 1 && v <= 8 {
+		return v
+	}
+	return abyzDefaultMediaConcurrency
+}
+
+// abyzTransientMediaError diz se vale tentar de novo: conexão derrubada, tempo esgotado ou flood wait curto.
+func abyzTransientMediaError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if wait, ok := tgerr.AsFloodWait(err); ok {
+		return wait <= abyzMaxFloodWait
+	}
+	msg := strings.ToLower(err.Error())
+	for _, s := range []string{"engine was closed", "engine forcibly closed", "conn dead", "connection dead", "context canceled", "context deadline exceeded", "unexpected eof", "connection reset", "timeout", "i/o timeout"} {
+		if strings.Contains(msg, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// Transfer limita a concorrência e repete falhas passageiras com espera crescente (ou o tempo do flood wait).
+func (t *ReadyTransferer) Transfer(ctx context.Context, db *store.Container, intent bridgev2.MatrixAPI) (
+	mxc id.ContentURIString, encryptedFileInfo *event.EncryptedFileInfo, outFileInfo *event.FileInfo, err error,
+) {
+	select {
+	case abyzMediaSem <- struct{}{}:
+	case <-ctx.Done():
+		return "", nil, nil, ctx.Err()
+	}
+	defer func() { <-abyzMediaSem }()
+	for attempt := 1; ; attempt++ {
+		mxc, encryptedFileInfo, outFileInfo, err = t.transferOnce(ctx, db, intent)
+		if err == nil || attempt >= abyzMediaMaxAttempts || ctx.Err() != nil || !abyzTransientMediaError(err) {
+			return
+		}
+		wait := time.Duration(attempt) * 5 * time.Second
+		if fw, ok := tgerr.AsFloodWait(err); ok && fw > 0 {
+			wait = fw + time.Second
+		}
+		zerolog.Ctx(ctx).Warn().Err(err).Int("attempt", attempt).Dur("wait", wait).Msg("Retrying Telegram media transfer")
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return
+		}
+	}
+}

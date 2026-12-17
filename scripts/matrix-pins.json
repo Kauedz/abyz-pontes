@@ -1,0 +1,79 @@
+{
+  "comment": "Commits fixos das peças AGPL que o ABYZ distribui como processos separados (bin/matrix). build-matrix.ps1/.sh fazem checkout exatamente destes commits. Ao atualizar uma ponte: troque o commit aqui, rode o build, atualize THIRD_PARTY_NOTICES.md e README.md e publique os fontes correspondentes.",
+  "components": [
+    {
+      "id": "dendrite",
+      "name": "Dendrite (homeserver Matrix local)",
+      "repo": "https://github.com/element-hq/dendrite.git",
+      "commit": "08cac1ccf0a45471132ad24a29e3ec15643675fa",
+      "date": "2026-05-20",
+      "license": "AGPL-3.0-only",
+      "srcDir": "dendrite",
+      "binaries": ["dendrite.exe", "generate-keys.exe"],
+      "modified": false,
+      "changes": []
+    },
+    {
+      "id": "linkedin",
+      "name": "mautrix-linkedin",
+      "repo": "https://github.com/mautrix/linkedin.git",
+      "commit": "b822f5e8dea021a6a9727f07437b0802680e1bcb",
+      "date": "2026-12-07",
+      "license": "AGPL-3.0-or-later",
+      "srcDir": "linkedin",
+      "binaries": ["mautrix-linkedin.exe"],
+      "mautrixGo": "v0.33.1-0.20261201134405-8ab817763b0e",
+      "modified": true,
+      "changes": ["sqlite-purego", "mautrix-go-sqlite-corrupt"]
+    },
+    {
+      "id": "meta",
+      "name": "mautrix-meta (Instagram)",
+      "repo": "https://github.com/mautrix/meta.git",
+      "commit": "8c7b1a0159081cee80b16e2dabdf6372c5ea6609",
+      "date": "2026-12-08",
+      "license": "AGPL-3.0-or-later",
+      "srcDir": "meta",
+      "binaries": ["mautrix-instagram.exe"],
+      "mautrixGo": "v0.33.1-0.20261202125714-450fe6fead9e",
+      "modified": true,
+      "changes": ["sqlite-purego", "mautrix-go-sqlite-corrupt"]
+    },
+    {
+      "id": "twitter",
+      "name": "mautrix-twitter (X)",
+      "repo": "https://github.com/mautrix/twitter.git",
+      "commit": "4f23637810c4633ffe78c19774c2cacc260b5644",
+      "date": "2026-12-08",
+      "license": "AGPL-3.0-or-later",
+      "srcDir": "twitter",
+      "binaries": ["mautrix-twitter.exe"],
+      "mautrixGo": "v0.33.1-0.20261201134405-8ab817763b0e",
+      "modified": true,
+      "changes": ["sqlite-purego", "mautrix-go-sqlite-corrupt"]
+    },
+    {
+      "id": "telegram",
+      "name": "mautrix-telegram",
+      "repo": "https://github.com/mautrix/telegram.git",
+      "commit": "50f5c1f89bfa9b21cc72b0c069ec0d686eecd1c0",
+      "date": "2026-12-08",
+      "license": "AGPL-3.0-or-later",
+      "srcDir": "telegram",
+      "binaries": ["mautrix-telegram.exe"],
+      "mautrixGo": "v0.33.1-0.20261208162210-dff47b19ac42",
+      "modified": true,
+      "changes": ["sqlite-purego", "mautrix-go-sqlite-corrupt", "webp-nocgo", "telegram-media-throttle"]
+    }
+  ],
+  "changes": {
+    "sqlite-purego": "Arquivo novo cmd/<ponte>/sqlite_purego.go que registra o driver SQLite puro Go (modernc.org/sqlite v1.34.5) com o nome sqlite3-fk-wal, para compilar sem cgo no Windows; go.mod/go.sum ganham essa dependência e um replace do mautrix-go para a cópia corrigida.",
+    "mautrix-go-sqlite-corrupt": "Cópia do maunium.net/go/mautrix (MPL-2.0) na versão indicada: bridgev2/matrix/mxmain/dberror.go e main.go deixam de importar github.com/mattn/go-sqlite3 (cgo) e passam a usar isSQLiteCorrupt (arquivo novo sqlitecorrupt.go), que reconhece banco corrompido pela mensagem de erro.",
+    "telegram-media-throttle": "pkg/connector/media/transfer.go: Transfer vira transferOnce; arquivo novo pkg/connector/media/abyz_throttle.go (fonte em scripts/patches/telegram-media-throttle.go.txt) com um Transfer que limita a 2 transferências de mídia simultâneas (ABYZ_TELEGRAM_MEDIA_CONCURRENCY) e repete até 4 vezes falhas passageiras (conexão derrubada, tempo esgotado, flood wait curto).",
+    "webp-nocgo": "go.mau.fi/webp (cgo/libwebp) substituído por um módulo puro Go que só decodifica (golang.org/x/image/webp); codificar figurinhas PNG em WebP fica indisponível."
+  },
+  "removed": {
+    "comment": "Fora do produto desde 2026-12-09 (P0-5): não são mais compiladas, empacotadas nem registradas no daemon. Os .exe antigos podem continuar na pasta local, mas não vão para o instalador.",
+    "binaries": ["mautrix-slack.exe", "postmoogle.exe"]
+  }
+}
